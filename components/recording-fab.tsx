@@ -1,7 +1,7 @@
 "use client"
-import { Mic, X, Square, User } from "lucide-react"
+import { Mic, X, Square, User } from 'lucide-react'
 import { Button } from "@/components/ui/button"
-import { useRouter, usePathname } from "next/navigation"
+import { useRouter, usePathname } from 'next/navigation'
 import { AppHeader } from "@/components/app-header"
 import { useEffect, useState } from "react"
 import type { Patient } from "@/lib/types"

@@ -1,20 +1,46 @@
 'use client'
 
 import { AppHeader } from "@/components/app-header"
-import { mockPatients } from "@/lib/mock-data"
+import { fetchPatientById } from "@/lib/database-service"
+import type { Patient } from "@/lib/types"
 import { formatLongDate } from "@/lib/date-utils"
 import { Card, CardContent } from "@/components/ui/card"
 import { TreatmentPlanDropdown } from "@/components/treatment-plan-dropdown"
 import { SegmentedControl } from "@/components/segmented-control"
-import { Phone, Mail, Calendar, FileText, ChevronDown, Scissors, Clock, Stethoscope, User } from 'lucide-react'
+import { Phone, Mail, Calendar, ChevronDown, Scissors, Clock, Stethoscope, User } from 'lucide-react'
 import { notFound } from 'next/navigation'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 export default function PatientDetailPage({ params }: { params: { id: string } }) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [activeInfoTab, setActiveInfoTab] = useState("procedure")
+  const [patient, setPatient] = useState<Patient | null>(null)
+  const [loading, setLoading] = useState(true)
   
-  const patient = mockPatients.find((p) => p.id === params.id)
+  useEffect(() => {
+    async function loadPatient() {
+      try {
+        const data = await fetchPatientById(params.id)
+        setPatient(data)
+      } catch (error) {
+        console.error("[v0] Error loading patient:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadPatient()
+  }, [params.id])
+
+  if (loading) {
+    return (
+      <div>
+        <AppHeader title="Loading..." backButton={{ href: "/patients", label: "Back to Patients" }} />
+        <main className="px-4 py-6">
+          <p className="text-center text-muted-foreground">Loading patient details...</p>
+        </main>
+      </div>
+    )
+  }
 
   if (!patient) {
     notFound()
@@ -22,19 +48,13 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
 
   return (
     <div>
-      <AppHeader 
-        title="Patient Details" 
-        backButton={{ href: "/patients", label: "Back to Patients" }} 
-        showFollowUp={true}
-      />
+      <AppHeader title="Patient Details" backButton={{ href: "/patients", label: "Back to Patients" }} />
 
       <main className="px-4 py-2 space-y-3">
-        {/* Patient Header with collapsible details */}
         <Card className="border-border shadow-none mb-2 border-none border-0">
           <CardContent className="p-4 py-0">
             <div className="flex justify-between gap-4 items-center py-0">
               <div className="flex gap-4 justify-start flex-row items-center">
-                {/* Patient Happiness Score - moved from right */}
                 <div className="flex flex-col items-center gap-1 flex-shrink-0">
                   <div className="relative w-20 h-20">
                     <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
@@ -54,19 +74,19 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2"
-                        strokeDasharray={`${(patient.happinessScore / 10) * 100}, 100`}
+                        strokeDasharray={`${((patient.happinessScore || 5) / 10) * 100}, 100`}
                         strokeLinecap="round"
                         className={
-                          patient.happinessScore >= 8
+                          (patient.happinessScore || 5) >= 8
                             ? "text-green-500"
-                            : patient.happinessScore >= 5
+                            : (patient.happinessScore || 5) >= 5
                             ? "text-amber-500"
                             : "text-red-500"
                         }
                       />
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-2xl font-bold">{patient.happinessScore}</span>
+                      <span className="text-2xl font-bold">{patient.happinessScore || 5}</span>
                     </div>
                   </div>
                 </div>
@@ -79,7 +99,6 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
                 </div>
               </div>
               
-              {/* Expand button - moved from bottom to right */}
               <button
                 onClick={() => setIsExpanded(!isExpanded)}
                 className="flex items-center gap-2 text-sm text-primary hover:underline flex-shrink-0"
@@ -137,7 +156,6 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
           </CardContent>
         </Card>
 
-        {/* Procedure Details / Medical History */}
         <Card>
           <CardContent className="p-4 py-0 space-y-3">
             <SegmentedControl
@@ -161,14 +179,6 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
                     <div className="flex-1">
                       <p className="text-sm text-muted-foreground">Procedure Name</p>
                       <p className="font-medium text-foreground">Rotator Cuff Repair - Arthroscopic</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <Calendar className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="flex-1">
-                      <p className="text-sm text-muted-foreground">Date & Time</p>
-                      <p className="font-medium text-foreground">November 15, 2025 at 09:00 AM</p>
                     </div>
                   </div>
 
@@ -215,11 +225,10 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
           </CardContent>
         </Card>
 
-        {/* Treatment Plan CTA */}
         <TreatmentPlanDropdown
           patientName={`${patient.firstName} ${patient.lastName}`}
           patientId={patient.id}
-          initialHappinessScore={patient.happinessScore}
+          initialHappinessScore={patient.happinessScore || 5}
         />
       </main>
     </div>

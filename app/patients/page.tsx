@@ -3,9 +3,10 @@
 import { useState, useMemo, useEffect } from "react"
 import { AppHeader } from "@/components/app-header"
 import { PatientRow } from "@/components/patient-row"
-import { mockPatients } from "@/lib/mock-data"
+import { fetchPatients, fetchFollowUps } from "@/lib/database-service"
+import type { Patient, FollowUp } from "@/lib/types"
 import { Input } from "@/components/ui/input"
-import { Search, Clock, Check, AlertCircle, InfoIcon } from 'lucide-react'
+import { Search, Clock, Check, InfoIcon } from 'lucide-react'
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card, CardContent } from "@/components/ui/card"
 import Link from "next/link"
@@ -117,7 +118,7 @@ function FollowUpProgressRing({ patientId, status }: { patientId: string; status
   return ringContent
 }
 
-function HappinessScoreRing({ patientId }: { patientId: string }) {
+function HappinessScoreRing({ patientId, patients }: { patientId: string; patients: Patient[] }) {
   const [happinessScore, setHappinessScore] = useState(5)
 
   useEffect(() => {
@@ -126,7 +127,7 @@ function HappinessScoreRing({ patientId }: { patientId: string }) {
       if (storedScore) {
         setHappinessScore(Number.parseInt(storedScore, 10))
       } else {
-        const patient = mockPatients.find((p) => p.id === patientId)
+        const patient = patients.find((p) => p.id === patientId)
         if (patient?.happinessScore) {
           setHappinessScore(patient.happinessScore)
         }
@@ -143,7 +144,7 @@ function HappinessScoreRing({ patientId }: { patientId: string }) {
 
     window.addEventListener("happinessScoreUpdated" as any, handleUpdate)
     return () => window.removeEventListener("happinessScoreUpdated" as any, handleUpdate)
-  }, [patientId])
+  }, [patientId, patients])
 
   const getBorderColor = () => {
     if (happinessScore >= 8) return "border-green-500"
@@ -163,143 +164,80 @@ function HappinessScoreRing({ patientId }: { patientId: string }) {
 export default function PatientsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [followUpStatus, setFollowUpStatus] = useState<"pending" | "unassigned" | "completed">("pending")
+  const [patients, setPatients] = useState<Patient[]>([])
+  const [followUps, setFollowUps] = useState<FollowUp[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const initializeTreatmentPlans = () => {
-      mockPatients.forEach((patient) => {
-        const existingPlan = localStorage.getItem(`patient-treatment-plan-${patient.id}`)
-        
-        // Skip if already initialized (don't overwrite user changes)
-        if (existingPlan) return
-        
-        const mayStartDate = "May 15, 2025"
-        
-        // Define different stages for different patients
-        let totalMilestones = 6
-        let completedMilestones = 0
-        let callCompleted: Record<string, boolean> = {
-          "1": false,
-          "3": false,
-          "6": false,
-          "12": false,
-          "18": false,
-          "24": false,
-        }
-        
-        // Group 1: Completed all milestones (pt_101, pt_102, pt_103)
-        if (["pt_101", "pt_102", "pt_103"].includes(patient.id)) {
-          completedMilestones = 6
-          callCompleted = {
-            "1": true,
-            "3": true,
-            "6": true,
-            "12": true,
-            "18": true,
-            "24": true,
-          }
-        }
-        // Group 2: Half completed - up to 6 months (pt_104, pt_105, pt_106)
-        else if (["pt_104", "pt_105", "pt_106"].includes(patient.id)) {
-          completedMilestones = 3
-          callCompleted = {
-            "1": true,
-            "3": true,
-            "6": true,
-            "12": false,
-            "18": false,
-            "24": false,
-          }
-        }
-        // Group 3: Just started - only 1 month (pt_107, pt_108, pt_109)
-        else if (["pt_107", "pt_108", "pt_109"].includes(patient.id)) {
-          completedMilestones = 1
-          callCompleted = {
-            "1": true,
-            "3": false,
-            "6": false,
-            "12": false,
-            "18": false,
-            "24": false,
-          }
-        }
-        // Group 4: Plan created but no calls completed yet (remaining patients)
-        else {
-          completedMilestones = 0
-          callCompleted = {
-            "1": false,
-            "3": false,
-            "6": false,
-            "12": false,
-            "18": false,
-            "24": false,
-          }
-        }
-        
-        const planData = {
-          totalMilestones,
-          completedMilestones,
-          isCustomPlan: false,
-          startDate: mayStartDate,
-          callCompleted,
-        }
-        
-        localStorage.setItem(`patient-treatment-plan-${patient.id}`, JSON.stringify(planData))
-      })
+    async function loadData() {
+      try {
+        const [patientsData, followUpsData] = await Promise.all([
+          fetchPatients(),
+          fetchFollowUps()
+        ])
+        setPatients(patientsData)
+        setFollowUps(followUpsData)
+        console.log("[v0] Loaded follow-ups:", followUpsData)
+      } catch (error) {
+        console.error("[v0] Error loading data:", error)
+      } finally {
+        setLoading(false)
+      }
     }
-
-    // Only run initialization once on mount
-    const hasInitialized = localStorage.getItem('treatment-plans-initialized')
-    if (!hasInitialized) {
-      initializeTreatmentPlans()
-      localStorage.setItem('treatment-plans-initialized', 'true')
-    }
+    loadData()
   }, [])
 
   const followUpPatients = useMemo(() => {
-    return mockPatients
-      .filter((p) => ["pt_101", "pt_103", "pt_110", "pt_118"].includes(p.id))
-      .map((patient) => ({
-        patient,
-        action:
-          patient.id === "pt_101"
-            ? "6-month checkup overdue"
-            : patient.id === "pt_103"
-              ? "3-month follow-up scheduled for tomorrow"
-              : patient.id === "pt_110"
-                ? "Post-op appointment pending"
-                : "1-month milestone approaching",
-        completedAction:
-          patient.id === "pt_118"
-            ? "Procedure completed 2 days ago"
-            : "Procedure completed 2 days ago",
-        dueDate:
-          patient.id === "pt_101"
-            ? "2 days overdue"
-            : patient.id === "pt_103"
-              ? "Tomorrow"
-              : patient.id === "pt_110"
-                ? "Pending"
-                : "In 3 days",
-        status:
-          patient.id === "pt_101" || patient.id === "pt_103"
-            ? ("pending" as const)
-            : patient.id === "pt_110"
-              ? ("unassigned" as const)
-              : ("completed" as const),
-      }))
-  }, [])
+    return followUps.map((fu) => {
+      let action = ""
+      let dueDate = ""
+      
+      if (fu.status === 'overdue') {
+        const daysOverdue = Math.abs(fu.daysUntil || 0)
+        action = `${fu.monthMarker}-month checkup overdue`
+        dueDate = `${daysOverdue} day${daysOverdue !== 1 ? 's' : ''} overdue`
+      } else if (fu.status === 'pending') {
+        if (fu.daysUntil === 0) {
+          action = `${fu.monthMarker}-month follow-up scheduled for today`
+          dueDate = "Today"
+        } else if (fu.daysUntil === 1) {
+          action = `${fu.monthMarker}-month follow-up scheduled for tomorrow`
+          dueDate = "Tomorrow"
+        } else {
+          action = `${fu.monthMarker}-month follow-up approaching`
+          dueDate = `In ${fu.daysUntil} days`
+        }
+      } else if (fu.status === 'unassigned') {
+        action = "Post-op appointment pending"
+        dueDate = "Pending"
+      } else if (fu.status === 'completed') {
+        const completedDate = new Date(fu.completedAt || fu.scheduledDate)
+        const daysAgo = Math.floor((Date.now() - completedDate.getTime()) / (1000 * 60 * 60 * 24))
+        action = `${fu.monthMarker}-month follow-up completed`
+        dueDate = `${daysAgo} day${daysAgo !== 1 ? 's' : ''} ago`
+      }
+      
+      return {
+        patient: fu.patient,
+        action,
+        dueDate,
+        status: fu.status === 'overdue' || fu.status === 'scheduled' ? 'pending' : fu.status,
+        followUp: fu,
+      }
+    })
+  }, [followUps])
 
   const filteredFollowUpPatients = useMemo(() => {
     return followUpPatients.filter(({ status }) => status === followUpStatus)
   }, [followUpPatients, followUpStatus])
 
   const sortedPatients = useMemo(() => {
-    return [...mockPatients].sort((a, b) => {
+    return [...patients].sort((a, b) => {
       const lastNameCompare = a.lastName.localeCompare(b.lastName)
       if (lastNameCompare !== 0) return lastNameCompare
       return a.firstName.localeCompare(b.firstName)
     })
-  }, [])
+  }, [patients])
 
   const filteredPatients = useMemo(() => {
     if (!searchQuery.trim()) return sortedPatients
@@ -323,6 +261,17 @@ export default function PatientsPage() {
     })
     return groups
   }, [filteredPatients])
+
+  if (loading) {
+    return (
+      <div>
+        <AppHeader title="Follow-up" />
+        <main className="px-4 py-6">
+          <p className="text-center text-muted-foreground">Loading patients...</p>
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div>
@@ -349,7 +298,7 @@ export default function PatientsPage() {
             options={[
               { label: "Pending", value: "pending" },
               { label: "Unassigned", value: "unassigned" },
-              { label: "Past Sessions", value: "completed" },
+              { label: "Completed", value: "completed" },
             ]}
             value={followUpStatus}
             onChange={(value) => setFollowUpStatus(value as "pending" | "unassigned" | "completed")}
@@ -363,7 +312,7 @@ export default function PatientsPage() {
                 <AlertDescription>No patients with {followUpStatus} status.</AlertDescription>
               </Alert>
             ) : (
-              filteredFollowUpPatients.map(({ patient, action, status }) => (
+              filteredFollowUpPatients.map(({ patient, action, status, dueDate }) => (
                 <Link key={patient.id} href={`/patients/${patient.id}`}>
                   <Card className="hover:bg-accent/50 transition-colors cursor-pointer mb-2">
                     <CardContent className="p-4 py-0">
@@ -375,23 +324,17 @@ export default function PatientsPage() {
                               {patient.firstName} {patient.lastName}
                             </p>
                             {followUpStatus === "completed" ? (
-                              <p className="text-sm text-muted-foreground">Procedure completed 2 days ago</p>
+                              <p className="text-sm text-muted-foreground">{dueDate}</p>
                             ) : (
                               <div className="flex items-center gap-1 text-sm text-muted-foreground">
                                 <Clock className="h-3.5 w-3.5" />
-                                <span>
-                                  {patient.id === "pt_101"
-                                    ? "2 days overdue"
-                                    : patient.id === "pt_103"
-                                      ? "Tomorrow"
-                                      : "Pending"}
-                                </span>
+                                <span>{dueDate}</span>
                               </div>
                             )}
                           </div>
                         </div>
                         <div className="text-right">
-                          <HappinessScoreRing patientId={patient.id} />
+                          <HappinessScoreRing patientId={patient.id} patients={patients} />
                         </div>
                       </div>
                     </CardContent>
@@ -412,18 +355,21 @@ export default function PatientsPage() {
                 </AlertDescription>
               </Alert>
             ) : (
-              <div className="space-y-1">
-                {Object.entries(groupedPatients)
-                  .sort()
-                  .map(([letter, patients]) => (
-                    <div key={letter}>
-                      <div className="space-y-1">
-                        {patients.map((patient) => (
-                          <PatientRow key={patient.id} patient={patient} />
-                        ))}
+              <div className="space-y-3">
+                <h2 className="text-lg font-semibold">All Patients</h2>
+                <div className="space-y-1">
+                  {Object.entries(groupedPatients)
+                    .sort()
+                    .map(([letter, patients]) => (
+                      <div key={letter}>
+                        <div className="space-y-1">
+                          {patients.map((patient) => (
+                            <PatientRow key={patient.id} patient={patient} />
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                </div>
               </div>
             )}
           </>

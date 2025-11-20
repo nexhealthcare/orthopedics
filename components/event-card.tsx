@@ -4,7 +4,7 @@ import type { Event, Patient } from "@/lib/types"
 import { getTimeRange, getRelativeDate } from "@/lib/date-utils"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { MapPin, Calendar } from 'lucide-react'
+import { MapPin } from "lucide-react"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 
@@ -26,17 +26,6 @@ export function EventCard({ event, patients, showDate = true }: EventCardProps) 
   const patient = patients.find((p) => p.id === event.patientId)
   const timeRange = getTimeRange(event.startTime, event.endTime)
   const relativeDate = getRelativeDate(new Date(event.startTime))
-  
-  const procedureDate = new Date(event.startTime)
-  const formattedDate = procedureDate.toLocaleDateString("en-US", { 
-    month: "long", 
-    day: "numeric", 
-    year: "numeric" 
-  })
-  const formattedTime = procedureDate.toLocaleTimeString("en-US", { 
-    hour: "2-digit", 
-    minute: "2-digit" 
-  })
 
   return (
     <Link href={`/event/${event.id}`}>
@@ -48,16 +37,9 @@ export function EventCard({ event, patients, showDate = true }: EventCardProps) 
                 <Badge variant="outline" className={cn("font-medium mb-2", procedureColors[event.type])}>
                   {event.type}
                 </Badge>
-                {event.title && (
-                  <Badge variant="outline" className="font-medium mb-2 bg-muted/50 text-foreground border-border">
-                    {event.title}
-                  </Badge>
-                )}
               </div>
               <div className="flex gap-2 flex-wrap justify-between items-start">
-                <h3 className="font-semibold text-lg leading-tight text-balance">
-                  {patient ? `${patient.firstName} ${patient.lastName}` : 'Unknown Patient'}
-                </h3>
+                <h3 className="font-semibold text-lg leading-tight text-balance">{event.title}</h3>
                 <div className="flex flex-col items-end gap-0.5">
                   <span className="text-sm text-muted-foreground font-medium">{timeRange}</span>
                   {showDate && <span className="text-muted-foreground font-medium text-sm">{relativeDate}</span>}
@@ -71,15 +53,14 @@ export function EventCard({ event, patients, showDate = true }: EventCardProps) 
             <span>{event.location}</span>
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Calendar className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-            <span>{formattedDate} at {formattedTime}</span>
-          </div>
-
-          {patient?.mrn && (
+          {patient && (
             <div className="pt-2 border-t border-border">
-              <p className="text-sm text-muted-foreground">
-                Patient ID: <span className="font-medium text-foreground">{patient.mrn}</span>
+              <p className="text-sm">
+                <span className="text-muted-foreground">Patient: </span>
+                <span className="font-medium text-foreground">
+                  {patient.firstName} {patient.lastName}
+                </span>
+                {patient.mrn && <span className="text-muted-foreground"> · {patient.mrn}</span>}
               </p>
             </div>
           )}

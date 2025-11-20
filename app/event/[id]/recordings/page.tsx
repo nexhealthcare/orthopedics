@@ -1,21 +1,32 @@
 "use client"
 
 import { AppHeader } from "@/components/app-header"
-import { mockEvents } from "@/lib/mock-data"
+import { fetchEventById } from "@/lib/database-service"
+import type { Event, AudioRecording } from "@/lib/types"
 import { Card, CardContent } from "@/components/ui/card"
-import { Mic } from "lucide-react"
-import { notFound } from "next/navigation"
+import { Mic } from 'lucide-react'
+import { notFound } from 'next/navigation'
 import { useEffect, useState } from "react"
-import type { AudioRecording } from "@/lib/types"
 
 export default function AllRecordingsPage({ params }: { params: { id: string } }) {
-  const event = mockEvents.find((e) => e.id === params.id)
+  const [event, setEvent] = useState<Event | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [audioRecordings, setAudioRecordings] = useState<AudioRecording[]>([])
 
-  if (!event) {
-    notFound()
-  }
-
-  const [audioRecordings, setAudioRecordings] = useState<AudioRecording[]>(event.audioRecordings || [])
+  useEffect(() => {
+    async function loadEvent() {
+      try {
+        const eventData = await fetchEventById(params.id)
+        setEvent(eventData)
+        setAudioRecordings(eventData?.audioRecordings || [])
+      } catch (error) {
+        console.error("[v0] Error loading event:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadEvent()
+  }, [params.id])
 
   useEffect(() => {
     const newRecordingsJson = sessionStorage.getItem(`new_recordings_${params.id}`)
@@ -24,6 +35,21 @@ export default function AllRecordingsPage({ params }: { params: { id: string } }
       setAudioRecordings((prev) => [...prev, ...newRecordings])
     }
   }, [params.id])
+
+  if (loading) {
+    return (
+      <div>
+        <AppHeader title="Loading..." backButton={{ href: `/event/${params.id}`, label: "Back" }} />
+        <main className="px-4 py-6">
+          <p className="text-center text-muted-foreground">Loading recordings...</p>
+        </main>
+      </div>
+    )
+  }
+
+  if (!event) {
+    notFound()
+  }
 
   return (
     <div>

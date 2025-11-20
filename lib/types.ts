@@ -14,12 +14,15 @@ export type Event = {
   notes?: string
   clinicalNotes?: string[] // Key clinical points for the procedure
   audioRecordings?: AudioRecording[] // Added audio recordings array to store post-op audio entries
+  soapSummary?: string // Added soapSummary field to store AI-generated SOAP notes
 }
 
 export type AudioRecording = {
   id: string
   timestamp: string // ISO date-time
   duration: number // in seconds
+  transcription?: string
+  audioUrl?: string
 }
 
 export type Patient = {
@@ -59,4 +62,20 @@ export type TreatmentMilestone = {
   date: string
   type: string
   label: string
+}
+
+export type FollowUp = {
+  id: string
+  surgeryId: string
+  patientId: string
+  patient: Patient
+  monthMarker: number // 1, 3, 6, 12, 18, 24
+  scheduledDate: string // YYYY-MM-DD
+  status: "scheduled" | "pending" | "overdue" | "completed" | "unassigned"
+  completedAt?: string
+  daysUntil?: number // negative if overdue, positive if upcoming
+  surgery?: {
+    procedureName: string
+    procedureDate: string
+  }
 }

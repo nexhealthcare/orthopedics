@@ -2,17 +2,15 @@
 
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown } from "lucide-react"
 
 interface SessionFiltersProps {
   selectedCategory: string | null
   onCategoryChange: (category: string | null) => void
   sortBy: "date" | "alphabetical"
   onSortChange: (sort: "date" | "alphabetical") => void
-  timeFilter: "all" | "today" | "week" | "month"
-  onTimeFilterChange: (filter: "all" | "today" | "week" | "month") => void
-  selectedDate: Date | null
-  onClearDate: () => void
+  timeFilter: "all" | "week" | "month"
+  onTimeFilterChange: (filter: "all" | "week" | "month") => void
 }
 
 const categories = ["Hip Surgery", "Knee Surgery", "Shoulder Arthroscopy", "Spinal Fusion"]
@@ -24,47 +22,9 @@ export function SessionFilters({
   onSortChange,
   timeFilter,
   onTimeFilterChange,
-  selectedDate,
-  onClearDate,
 }: SessionFiltersProps) {
   return (
     <div className="flex flex-wrap gap-2">
-      {/* Today Filter */}
-      <Badge
-        variant={timeFilter === "today" && !selectedDate ? "default" : "outline"}
-        className="cursor-pointer hover:bg-accent transition-colors px-3 py-1.5 h-auto"
-        onClick={() => {
-          onTimeFilterChange("today")
-          onClearDate()
-        }}
-      >
-        Today
-      </Badge>
-
-      {/* This Week Filter */}
-      <Badge
-        variant={timeFilter === "week" && !selectedDate ? "default" : "outline"}
-        className="cursor-pointer hover:bg-accent transition-colors px-3 py-1.5 h-auto"
-        onClick={() => {
-          onTimeFilterChange("week")
-          onClearDate()
-        }}
-      >
-        This week
-      </Badge>
-
-      {/* All Filter */}
-      <Badge
-        variant={timeFilter === "all" && !selectedDate ? "default" : "outline"}
-        className="cursor-pointer hover:bg-accent transition-colors px-3 py-1.5 h-auto"
-        onClick={() => {
-          onTimeFilterChange("all")
-          onClearDate()
-        }}
-      >
-        All
-      </Badge>
-
       {/* Category Filter */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -97,17 +57,23 @@ export function SessionFilters({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Date Filter */}
-      {selectedDate && (
-        <Badge
-          variant="default"
-          className="cursor-pointer hover:bg-primary/90 transition-colors px-3 py-1.5 h-auto gap-1"
-          onClick={onClearDate}
-        >
-          {selectedDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-          <X className="h-3 w-3 ml-1" />
-        </Badge>
-      )}
+      {/* This Week Filter */}
+      <Badge
+        variant={timeFilter === "week" ? "default" : "outline"}
+        className="cursor-pointer hover:bg-accent transition-colors px-3 py-1.5 h-auto"
+        onClick={() => onTimeFilterChange(timeFilter === "week" ? "all" : "week")}
+      >
+        This week
+      </Badge>
+
+      {/* This Month Filter */}
+      <Badge
+        variant={timeFilter === "month" ? "default" : "outline"}
+        className="cursor-pointer hover:bg-accent transition-colors px-3 py-1.5 h-auto"
+        onClick={() => onTimeFilterChange(timeFilter === "month" ? "all" : "month")}
+      >
+        This month
+      </Badge>
     </div>
   )
 }
